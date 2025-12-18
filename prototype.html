@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediSync AI - 完整交互原型</title>
+    <style>
+        /* ---- Atlassian Design System 模拟样式 ---- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f5f7;
+            display: flex;
+            justify-content: center;
+            padding-top: 40px;
+            color: #172b4d;
+        }
+
+        /* 模拟 Jira 右侧面板 */
+        .jira-panel {
+            width: 340px;
+            background: #ffffff;
+            border: 1px solid #dfe1e6;
+            border-radius: 3px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(9, 30, 66, 0.15);
+            min-height: 400px;
+            position: relative;
+        }
+
+        /* 标题栏 */
+        .header {
+            display: flex;
+            align-items: center;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #ebecf0;
+            margin-bottom: 16px;
+        }
+        .header-icon {
+            width: 24px; height: 24px;
+            background: #0052cc;
+            border-radius: 4px;
+            margin-right: 8px;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: bold; font-size: 14px;
+        }
+        .header-title { font-weight: 600; font-size: 16px; }
+
+        /* 状态卡片 */
+        .section-message {
+            padding: 12px;
+            border-radius: 3px;
+            margin-bottom: 16px;
+            display: flex;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .msg-warning { background: #fffae6; color: #172b4d; border-left: 4px solid #ffab00; }
+        .msg-error { background: #ffebe6; color: #bf2600; border-left: 4px solid #bf2600; }
+        .msg-success { background: #e3fcef; color: #006644; border-left: 4px solid #36b37e; }
+        .msg-info { background: #deebff; color: #0747a6; border-left: 4px solid #0052cc; }
+
+        /* 核心功能：比对视图 (Diff View) */
+        .comparison-box {
+            background: #fafbfc;
+            border: 1px solid #dfe1e6;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 16px;
+            overflow: hidden;
+        }
+        .compare-header {
+            background: #ebecf0;
+            padding: 6px 10px;
+            font-weight: 600;
+            color: #5e6c84;
+            display: flex; justify-content: space-between;
+        }
+        .code-block {
+            padding: 10px;
+            font-family: "SFMono-Medium", "SF Mono", "Segoe UI Mono", monospace;
+            border-bottom: 1px solid #ebecf0;
+        }
+        /* 高亮显示的错误/变更 */
+        .highlight-new { background-color: #e3fcef; color: #006644; padding: 2px 4px; border-radius: 2px; }
+        .highlight-conflict { background-color: #ffebe6; color: #bf2600; text-decoration: line-through; padding: 2px 4px; border-radius: 2px; }
+        .highlight-missing { background-color: #fffae6; color: #ff8b00; padding: 2px 4px; border-radius: 2px; border: 1px dashed #ffab00;}
+
+        /* 按钮样式 */
+        .btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 3px;
+            border: none;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .btn-primary { background: #0052cc; color: white; }
+        .btn-primary:hover { background: #0065ff; }
+        .btn-danger { background: #de350b; color: white; }
+        .btn-danger:hover { background: #ff5630; }
+        .btn-subtle { background: none; color: #505f79; margin-top: 8px; }
+        .btn-subtle:hover { background: rgba(9,30,66,0.08); }
+        
+        .hidden { display: none; }
+        
+        /* 简单的 Loading 动画 */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #0052cc;
+            border-radius: 50%;
+            width: 16px; height: 16px;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <div class="jira-panel">
+        <div class="header">
+            <div class="header-icon">M</div>
+            <div class="header-title">MediSync AI 合规</div>
+        </div>
+
+        <div id="view-idle">
+            <p style="font-size:14px; color:#42526e; margin-bottom:20px;">
+                当前工单状态为 <strong>DONE</strong>，但在发布前需要进行 FDA 合规性验证。
+            </p>
+            <div class="comparison-box">
+                <div class="code-block" style="color: #6b778c;">
+                    <span style="font-weight:bold;">Jira Context:</span><br>
+                    Issue: MED-882<br>
+                    Component: Battery_Driver<br>
+                    Status: <span style="background:#e3fcef; color:#006644; padding:0 2px;">Done</span>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="goToScanning()">🔍 运行合规扫描 (Rovo)</button>
+        </div>
+
+        <div id="view-scanning" class="hidden">
+            <div class="section-message msg-info">
+                <div>
+                    <strong>正在分析代码库...</strong><br>
+                    Rovo 正在提取 Git Commits 并与 Confluence 里的 ISO 14971 标准进行交叉比对。
+                </div>
+            </div>
+            <br>
+            <div style="text-align:center; color:#5e6c84; font-size:12px;">
+                <div class="loader" style="margin: 0 auto 10px auto; width: 30px; height: 30px;"></div>
+                正在读取 src/power_mgmt.c ...
+            </div>
+        </div>
+
+        <div id="view-conflict" class="hidden">
+            <div class="section-message msg-error">
+                <div>
+                    <strong>⛔️ 合规阻断 (Blocked)</strong><br>
+                    检测到关键参数变更未更新至文档。
+                </div>
+            </div>
+
+            <div class="comparison-box">
+                <div class="compare-header">
+                    <span>Code (Git)</span>
+                    <span style="color:#bf2600">冲突点</span>
+                </div>
+                <div class="code-block">
+                    const MAX_TEMP = <span class="highlight-new">85°C</span>;
+                </div>
+                
+                <div class="compare-header" style="border-top:1px solid #dfe1e6;">
+                    <span>Doc (Confluence)</span>
+                    <span>v2.1</span>
+                </div>
+                <div class="code-block" style="background:#fff5f5;">
+                    Risk Limit: <span class="highlight-conflict">60°C</span>
+                    <br><br>
+                    <span class="highlight-missing">⚠️ 缺失: 过热风险缓解措施</span>
+                </div>
+            </div>
+
+            <p style="font-size:12px; color:#6b778c;">
+                Rovo 建议：根据 ISO 14971，85°C 属于高风险，需要更新风险矩阵。
+            </p>
+
+            <button class="btn btn-primary" onclick="goToFixing()">⚡️ AI 自动修订文档</button>
+            <button class="btn btn-subtle" onclick="reset()">忽略 (人工处理)</button>
+        </div>
+
+        <div id="view-fixing" class="hidden">
+            <div class="section-message msg-warning">
+                <div>
+                    <strong>正在写入 Confluence...</strong><br>
+                    Rovo 正在生成修订记录并创建版本快照。
+                </div>
+            </div>
+            <div style="margin-top:20px;">
+                <div style="background:#f4f5f7; height:8px; border-radius:4px; overflow:hidden;">
+                    <div style="background:#0052cc; width:70%; height:100%;"></div>
+                </div>
+                <div style="font-size:11px; color:#6b778c; margin-top:4px; display:flex; justify-content:space-between;">
+                    <span>Updating Table Row #42...</span>
+                    <span>70%</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-success" class="hidden">
+            <div class="section-message msg-success">
+                <div>
+                    <strong>✅ 合规验证通过</strong><br>
+                    文档已更新。V 模型追踪链已闭环。
+                </div>
+            </div>
+
+            <div class="comparison-box">
+                <div class="compare-header">
+                    <span>Traceability Matrix</span>
+                    <span style="color:#006644">已同步</span>
+                </div>
+                <div class="code-block">
+                    Req ID: BAT-001<br>
+                    Test ID: T-882<br>
+                    Risk Doc: <a href="#" style="color:#0052cc;">UPDATED_v2.2</a>
+                </div>
+            </div>
+
+            <button class="btn btn-subtle" onclick="reset()">Complete!</button>
+        </div>
+
+    </div>
+
+    <script>
+        function showView(viewId) {
+            ['view-idle', 'view-scanning', 'view-conflict', 'view-fixing', 'view-success'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+    
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        function goToScanning() {
+            showView('view-scanning');
+  
+            setTimeout(() => {
+                showView('view-conflict');
+            }, 1500);
+        }
+
+        function goToFixing() {
+            showView('view-fixing');
+    
+            setTimeout(() => {
+                showView('view-success');
+            }, 2000);
+        }
+
+        function reset() {
+            showView('view-idle');
+        }
+    </script>
+</body>
+</html>
